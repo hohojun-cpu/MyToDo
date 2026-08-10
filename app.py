@@ -13,8 +13,28 @@ CATEGORY_COLORS = {
     "개인": ("#f6ead9", "#9a5c22"),
     "기타": ("#ece9f1", "#5c5878"),
 }
+KEYWORD_RULES = {
+    "업무": [
+        "회의", "미팅", "보고서", "프로젝트", "발표", "출근", "퇴근", "회사",
+        "클라이언트", "이메일", "메일", "마감", "기획", "계약", "면접", "출장",
+        "결재", "야근", "팀장", "상사", "컨퍼런스", "업무",
+    ],
+    "개인": [
+        "운동", "헬스", "병원", "가족", "친구", "생일", "여행", "쇼핑", "취미",
+        "독서", "공부", "데이트", "은행", "청소", "빨래", "요리", "강아지",
+        "고양이", "산책", "영화",
+    ],
+}
 
 st.set_page_config(page_title="할 일 관리", page_icon="✅", layout="centered")
+
+
+def classify_category(title):
+    for category, keywords in KEYWORD_RULES.items():
+        for keyword in keywords:
+            if keyword in title:
+                return category, keyword
+    return None
 
 
 def load_todos():
@@ -144,8 +164,15 @@ with st.form("add_form", clear_on_submit=True):
         "카테고리", CATEGORIES, index=2, label_visibility="collapsed"
     )
     submitted = input_cols[2].form_submit_button("추가", use_container_width=True)
+    auto_classify = st.checkbox(
+        "🔍 키워드로 자동 분류 (예: '회의' → 업무, '운동' → 개인)", value=True
+    )
     if submitted:
-        add_todo(new_title, new_category)
+        detected = classify_category(new_title) if auto_classify else None
+        category_to_use = detected[0] if detected else new_category
+        add_todo(new_title, category_to_use)
+        if detected:
+            st.toast(f"'{detected[1]}' 키워드로 '{detected[0]}'으로 자동 분류했어요.")
         st.rerun()
 
 tab_cols = st.columns(4)
@@ -187,9 +214,18 @@ else:
                     key=f"edit_cat_{todo['id']}",
                     label_visibility="collapsed",
                 )
+                auto_reclassify = cols[1].checkbox(
+                    "🔍 자동 재분류",
+                    value=False,
+                    key=f"auto_reclassify_{todo['id']}",
+                )
                 if cols[2].button("저장", key=f"save_{todo['id']}", use_container_width=True):
-                    edit_todo(todo["id"], edited_title, edited_category)
+                    detected = classify_category(edited_title) if auto_reclassify else None
+                    category_to_use = detected[0] if detected else edited_category
+                    edit_todo(todo["id"], edited_title, category_to_use)
                     st.session_state.editing_id = None
+                    if detected:
+                        st.toast(f"'{detected[1]}' 키워드로 '{detected[0]}'으로 자동 분류했어요.")
                     st.rerun()
                 if cols[3].button("취소", key=f"cancel_{todo['id']}", use_container_width=True):
                     st.session_state.editing_id = None
